@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { redis } from "../config/redis";
-import { prisma } from "../config/prisma";
+import { cacheDashboard } from "../services/dashboard.service";
 
 
 export async function getDashboard(req: Request, res:Response){
@@ -29,74 +29,18 @@ export async function getDashboard(req: Request, res:Response){
          )
       }
 
-      const cachedDashboard = await redis.get(cacheKey)
+      const cached = await redis.get(cacheKey)
       
-      if(cachedDashboard) {
+      if(cached) {
 
          console.log("CACHE HIT");
 
-         return res.json(JSON.parse(cachedDashboard))
+         return res.json(JSON.parse(cached))
       }
 
       console.log("CACHE MISS")
 
-      const [
-
-         totalUsers,
-
-         totalActivities,
-
-         latestUsers,
-
-         topUsers
-
-      ] = await Promise.all([
-
-         prisma.user.count(),
-
-         prisma.activity.count(),
-
-         prisma.user.findMany({
-
-            take:5,
-
-            orderBy:{
-                  createdAt:"desc"
-            },
-            omit:{
-               password:true
-            }
-
-         }),
-
-         prisma.user.findMany({
-
-            take:5,
-
-            orderBy:{
-                  points:"desc"
-            },
-            omit:{
-               password:true
-            }
-
-         })
-
-      ]);
-
-      const dashboard = {
-         totalUsers,
-         totalActivities,
-         latestUsers,
-         topUsers
-      }
-
-      await redis.set(
-         cacheKey,
-         JSON.stringify(dashboard),
-         "EX",
-         10
-      )
+      const dashboard = await cacheDashboard();
 
       return res.json(dashboard)
 
