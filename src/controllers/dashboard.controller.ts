@@ -5,6 +5,8 @@ import { prisma } from "../config/prisma";
 
 export async function getDashboard(req: Request, res:Response){
 
+   const cacheKey = "dashboard:stats";
+
    try{
 
       const sessionId = req.headers["x-session-id"] as string | undefined;
@@ -27,26 +29,17 @@ export async function getDashboard(req: Request, res:Response){
          )
       }
 
-      // //Total Users Query
-      // const totalUsers = await prisma.user.count();
-      // //Total Activities Query
-      // const totalActivities = await prisma.activity.count();
-      // //Latest Users Query
-      // const latestUsers = await prisma.user.findMany({
-      //    take:5,
-      //    orderBy:{
-      //       createdAt:"desc"
-      //    }
-      // })
-      // //top Users Query  
-      // const topUsers = await prisma.user.findMany({
-      //    take:5,
-      //    orderBy:{
-      //       points:"desc"
-      //    }
-      // })
-
+      const cachedDashboard = await redis.get(cacheKey)
       
+      if(cachedDashboard) {
+
+         console.log("CACHE HIT");
+
+         return res.json(JSON.parse(cachedDashboard))
+      }
+
+      console.log("CACHE MISS")
+
       const [
 
          totalUsers,
@@ -69,6 +62,9 @@ export async function getDashboard(req: Request, res:Response){
 
             orderBy:{
                   createdAt:"desc"
+            },
+            omit:{
+               password:true
             }
 
          }),
@@ -79,18 +75,30 @@ export async function getDashboard(req: Request, res:Response){
 
             orderBy:{
                   points:"desc"
+            },
+            omit:{
+               password:true
             }
 
          })
 
       ]);
 
-      return res.json({
+      const dashboard = {
          totalUsers,
          totalActivities,
          latestUsers,
          topUsers
-      })
+      }
+
+      await redis.set(
+         cacheKey,
+         JSON.stringify(dashboard),
+         "EX",
+         10
+      )
+
+      return res.json(dashboard)
 
    }
    catch(err){

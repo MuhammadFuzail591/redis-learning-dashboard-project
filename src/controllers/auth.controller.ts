@@ -28,6 +28,8 @@ export async function register(req:Request, res:Response) {
             }
          });
 
+         redis.del("dashboard:stats")
+
             const { password: _pw, ...safeUser } = user;
 
 
