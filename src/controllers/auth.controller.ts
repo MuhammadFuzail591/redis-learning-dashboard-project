@@ -129,7 +129,6 @@ export async function logout(req:Request, res:Response){
    }
 }
 
-
 export async function profile(req: Request, res: Response) {
     try {
         const sessionId = req.headers["x-session-id"] as string | undefined;
@@ -157,8 +156,9 @@ export async function profile(req: Request, res: Response) {
         const { password: _pw, ...safeUser } = user;
  
         return res.json(safeUser);
-    } catch (err) {
+    } 
+    catch (err) {
         console.error("profile error:", err);
         return res.status(500).json({ message: "Something went wrong" });
-    }
+    } 
 }
